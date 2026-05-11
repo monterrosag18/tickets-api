@@ -1,0 +1,52 @@
+name: tickets_api_laravel
+
+services:
+  app:
+    build:
+      context: .
+    container_name: tickets_api_app
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/var/www/html
+      - tickets_api_vendor:/var/www/html/vendor
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      DB_CONNECTION: sqlsrv
+      DB_HOST: sqlserver
+      DB_PORT: 1433
+      DB_DATABASE: ${DB_DATABASE:-ticket_api}
+      DB_USERNAME: sa
+      DB_PASSWORD: ${DB_PASSWORD:-YourStrong!Passw0rd}
+    depends_on:
+      - sqlserver
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: tickets_api_sqlserver
+    ports:
+      - "1433:1433"
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD:-YourStrong!Passw0rd}
+    volumes:
+      - tickets_api_sqlserver:/var/opt/mssql
+
+  sqlserver-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: tickets_api_sqlserver_init
+    depends_on:
+      - sqlserver
+    environment:
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD:-YourStrong!Passw0rd}
+      DB_DATABASE: ${DB_DATABASE:-ticket_api}
+    volumes:
+      - ./docker/sqlserver/init.sql:/init.sql:ro
+    entrypoint: /bin/bash
+    command: -c 'until /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -P "$$MSSQL_SA_PASSWORD" -C -Q "SELECT 1" >/dev/null 2>&1; do sleep 5; done; /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -P "$$MSSQL_SA_PASSWORD" -C -v DBNAME="$$DB_DATABASE" -i /init.sql'
+
+volumes:
+  tickets_api_sqlserver:
+  tickets_api_vendor:
